@@ -18,6 +18,8 @@ import { MessageModalComponent } from '../../../pages/home/modals/message-modal/
 import { DigitalPersonaService } from '../../../services/digital-persona.service';
 import { ToastService } from '../../../services/toast.service';
 import { DpLoginComponent } from '../../components/auth/dp-login/dp-login.component';
+import { ScreenLockService } from '../../../services/screen-lock.service';
+import { Subscription } from 'rxjs';
 
 declare var HTMLMagnifier: any;
 
@@ -52,7 +54,9 @@ export class AppHeaderComponent {
   isUnlockPromptVisible = false;
   unlockError = '';
   unlockPassword = '';
+  unlockNotification: { message: string; type: 'info' | 'success' | 'error' | 'warning' } | null = null;
   loading = false;
+  private lockSub?: Subscription;
 
   // Biometric requirement flag (matches signin-form)
   requireBiometric = true;
@@ -64,7 +68,13 @@ export class AppHeaderComponent {
     this.isCredentialsAuthenticated = false;
     this.unlockPassword = '';
     this.unlockError = '';
+    this.unlockNotification = null;
+    this.screenLockService.lock();
     this.dpService.checkConnection();
+  }
+
+  onUnlockNotification(notification: { message: string; type: 'info' | 'success' | 'error' | 'warning' }) {
+    this.unlockNotification = notification;
   }
 
   showUnlockPrompt() {
@@ -74,6 +84,7 @@ export class AppHeaderComponent {
 
   cancelUnlock() {
     this.isUnlockPromptVisible = false;
+    this.unlockNotification = null;
     this.cancelScan();
   }
 
@@ -87,14 +98,17 @@ export class AppHeaderComponent {
   }
 
   async retryBiometricConnection() {
+    this.unlockNotification = { message: 'Checking biometric device connection...', type: 'info' };
     this.toastService.show('Checking biometric device connection...', 'info');
     const ok = await this.dpService.checkConnection();
     if (ok) {
+      this.unlockNotification = { message: 'Biometric device connected and ready!', type: 'success' };
       this.toastService.show('Biometric device connected and ready!', 'success');
       if (this.isCredentialsAuthenticated && this.dpLogin) {
         this.dpLogin.startScan();
       }
     } else {
+      this.unlockNotification = { message: 'No biometric device detected. Please connect your scanner.', type: 'error' };
       this.toastService.show('No biometric device detected. Please connect your scanner.', 'error');
     }
   }
@@ -108,12 +122,14 @@ export class AppHeaderComponent {
     const username = this.authService.currentUserValue?.username || '';
     this.loading = true;
     this.unlockError = '';
+    this.unlockNotification = null;
 
     this.authService.login({ username, password: pwd }).subscribe({
       next: () => {
         this.loading = false;
         if (this.requireBiometric) {
           this.isCredentialsAuthenticated = true;
+          this.unlockNotification = { message: 'Password verified. Please scan your fingerprint to unlock.', type: 'info' };
           this.toastService.show('Password verified. Please scan your fingerprint to unlock.', 'info');
           if (this.dpLogin) {
             this.dpLogin.startScan();
@@ -136,6 +152,8 @@ export class AppHeaderComponent {
     this.isCredentialsAuthenticated = false;
     this.unlockPassword = '';
     this.unlockError = '';
+    this.unlockNotification = null;
+    this.screenLockService.unlock();
     this.toastService.show('Screen unlocked successfully!', 'success');
   }
 
@@ -182,11 +200,22 @@ export class AppHeaderComponent {
     private authService: AuthService,
     private hierarchyService: HierarchyService,
     public dpService: DigitalPersonaService,
-    private toastService: ToastService
+    private toastService: ToastService,
+    private screenLockService: ScreenLockService
   ) {
     this.user$ = this.authService.user$;
     this.isMobileOpen$ = this.sidebarService.isMobileOpen$;
     this.connected$ = this.socketService.connected$;
+
+    this.lockSub = this.screenLockService.isLocked$.subscribe(locked => {
+      this.isLocked = locked;
+      if (!locked) {
+        this.isUnlockPromptVisible = false;
+        this.isCredentialsAuthenticated = false;
+        this.unlockPassword = '';
+        this.unlockError = '';
+      }
+    });
 
     this.hierarchyService.getHierarchy().subscribe(tree => {
       this.dropdownNodes = tree;
@@ -284,6 +313,9 @@ export class AppHeaderComponent {
 
   ngOnDestroy() {
     document.removeEventListener('keydown', this.handleKeyDown);
+    if (this.lockSub) {
+      this.lockSub.unsubscribe();
+    }
   }
 
   handleKeyDown = (event: KeyboardEvent) => {

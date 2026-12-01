@@ -27,6 +27,7 @@ export class DpLoginComponent implements OnInit, OnDestroy, OnChanges {
   @Output() goBack = new EventEmitter<void>();
   @Output() scanCancelled = new EventEmitter<void>();
   @Output() success = new EventEmitter<any>();
+  @Output() statusMessage = new EventEmitter<{ message: string; type: 'info' | 'success' | 'error' | 'warning' }>();
 
   isConnected$ = this.dpService.isConnected$;
   status$ = this.dpService.status$;
@@ -71,15 +72,20 @@ export class DpLoginComponent implements OnInit, OnDestroy, OnChanges {
     this.dpService.stopCapture();
   }
 
+  private notify(message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') {
+    this.toastService.show(message, type);
+    this.statusMessage.emit({ message, type });
+  }
+
   async onScannerClick() {
     if (!this.dpService.isConnected) {
-      this.toastService.show('Checking scanner connection...', 'info');
+      this.notify('Checking scanner connection...', 'info');
       const ok = await this.dpService.checkConnection();
       if (!ok) {
-        this.toastService.show('Biometric scanner not detected. Please plug it in and verify ADC.', 'error');
+        this.notify('Biometric scanner not detected. Please plug it in and verify ADC.', 'error');
         return;
       }
-      this.toastService.show('Biometric scanner connected!', 'success');
+      this.notify('Biometric scanner connected!', 'success');
       if (this.enabled) {
         await this.startScan();
         return;
@@ -87,7 +93,7 @@ export class DpLoginComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     if (!this.enabled) {
-      this.toastService.show('Scanner is connected & ready! Please click "Sign in" to verify credentials and scan.', 'info');
+      this.notify('Scanner is connected & ready! Please verify your password to scan.', 'info');
       return;
     }
 
@@ -132,7 +138,7 @@ export class DpLoginComponent implements OnInit, OnDestroy, OnChanges {
       next: (res: any) => {
         this.loading = false;
         this.loadingChange.emit(false);
-        this.toastService.show(res?.message || 'Biometric Login successful!', 'success');
+        this.notify(res?.message || 'Biometric Login successful!', 'success');
         this.success.emit(res);
         if (this.navigateOnSuccess) {
           this.router.navigate(['/']);
@@ -142,7 +148,7 @@ export class DpLoginComponent implements OnInit, OnDestroy, OnChanges {
         this.loading = false;
         this.loadingChange.emit(false);
         const errMsg = err.error?.message || err.message || 'Authentication failed';
-        this.toastService.show(errMsg, 'error');
+        this.notify(errMsg, 'error');
       }
     });
   }

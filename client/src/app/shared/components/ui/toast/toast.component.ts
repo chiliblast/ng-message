@@ -7,7 +7,7 @@ import { ToastService } from '../../../../services/toast.service';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="fixed top-5 right-5 z-[999999] flex flex-col gap-3 pointer-events-none">
+    <div class="fixed top-5 right-5 z-[1000001] flex flex-col gap-3 pointer-events-none">
       @for (toast of toasts; track toast.id) {
         <div [ngClass]="{
           'bg-emerald-600': toast.type === 'success',

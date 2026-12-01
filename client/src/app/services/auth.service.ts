@@ -77,6 +77,17 @@ export class AuthService {
         this.cookieService.setCookie('user', encodeURIComponent(JSON.stringify(user)), 7);
         this.userSubject.next(user);
         return res;
+      }),
+      catchError((err: any) => {
+        console.error('❌ [login] Server error:', err);
+        if (err.status === 0) {
+          return throwError(() => ({
+            error: {
+              message: 'Cannot connect to Java Biometric Server on port 8082. Please ensure server-java-ant is running.'
+            }
+          }));
+        }
+        return throwError(() => err);
       })
     );
   }
@@ -321,6 +332,9 @@ export class AuthService {
     this.cookieService.deleteCookie('refreshToken');
     this.cookieService.deleteCookie('user');
     
+    // Clear screen lock state on logout
+    localStorage.removeItem('ng_message_screen_locked');
+
     // Trigger cross-tab sync
     localStorage.setItem('logout-event', Date.now().toString());
     localStorage.removeItem('logout-event');
