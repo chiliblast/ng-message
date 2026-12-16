@@ -1,6 +1,6 @@
-import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { FingerprintReader, SampleFormat, DeviceConnected, DeviceDisconnected, SamplesAcquired, ErrorOccurred, DeviceTechnology } from '@digitalpersona/devices';
+import { FingerprintReader, SampleFormat, DeviceConnected, DeviceDisconnected, SamplesAcquired, ErrorOccurred } from '@digitalpersona/devices';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -9,12 +9,16 @@ import { environment } from '../../environments/environment';
 })
 export class DigitalPersonaService implements OnDestroy {
   private http = inject(HttpClient);
+  private ngZone = inject(NgZone);
   private reader!: FingerprintReader;
-  
+
   public exeDomain = 'http://localhost:3000'; // Default
   public activeDeviceId: string | null = null;
   private pollTimer: any = null;
-  
+  private isCheckingConnection = false;
+  private isCapturing = false;
+  private hasInitialCheckCompleted = false;
+
   private statusSubject = new BehaviorSubject<string>('Initializing Reader...');
   public status$ = this.statusSubject.asObservable();
 
@@ -29,7 +33,11 @@ export class DigitalPersonaService implements OnDestroy {
   }
 
   private handleWindowFocus = () => {
-    if (!this.isConnectedSubject.value) {
+    this.checkConnection();
+  };
+
+  private handleVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
       this.checkConnection();
     }
   };
@@ -40,6 +48,7 @@ export class DigitalPersonaService implements OnDestroy {
     this.initReader();
     if (typeof window !== 'undefined') {
       window.addEventListener('focus', this.handleWindowFocus);
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
     }
   }
 
@@ -71,12 +80,14 @@ export class DigitalPersonaService implements OnDestroy {
     this.startPolling();
   }
 
+  /**
+   * Continuously monitors device connect AND disconnect every 2 seconds
+   * so both plug-in and unplug are auto-detected across login, registration, and lock screens.
+   */
   private startPolling() {
     if (this.pollTimer) return;
     this.pollTimer = setInterval(async () => {
-      if (!this.isConnectedSubject.value) {
-        await this.checkConnection();
-      }
+      await this.checkConnection(true);
     }, 2000);
   }
 
@@ -87,7 +98,34 @@ export class DigitalPersonaService implements OnDestroy {
     }
   }
 
-  public async checkConnection(): Promise<boolean> {
+  private emitConnectionState(hasDevice: boolean, statusMsg: string, isBackgroundPoll: boolean) {
+    const prevConnected = this.isConnectedSubject.value;
+    const stateChanged = !this.hasInitialCheckCompleted || prevConnected !== hasDevice;
+    this.hasInitialCheckCompleted = true;
+
+    if (!hasDevice) {
+      this.isCapturing = false;
+    }
+
+    this.ngZone.run(() => {
+      if (prevConnected !== hasDevice) {
+        this.isConnectedSubject.next(hasDevice);
+      }
+      // Update status when state changes, on explicit check, or when not actively scanning
+      if (stateChanged || !isBackgroundPoll || !this.isCapturing) {
+        if (this.statusSubject.value !== statusMsg && (!this.isCapturing || !hasDevice)) {
+          this.statusSubject.next(statusMsg);
+        }
+      }
+    });
+  }
+
+  public async checkConnection(isBackgroundPoll = false): Promise<boolean> {
+    if (this.isCheckingConnection) {
+      return this.isConnectedSubject.value;
+    }
+    this.isCheckingConnection = true;
+
     try {
       let devices: string[] = [];
       try {
@@ -109,24 +147,26 @@ export class DigitalPersonaService implements OnDestroy {
 
       const hasDevice = Boolean(devices && devices.length > 0);
       this.activeDeviceId = hasDevice ? devices[0] : null;
-      this.isConnectedSubject.next(hasDevice);
-      if (hasDevice) {
-        this.statusSubject.next('Device connected. Ready to scan.');
-      } else {
-        this.statusSubject.next('No fingerprint scanner detected. Please plug it in.');
-      }
+      const statusMsg = hasDevice
+        ? 'Device connected. Ready to scan.'
+        : 'No fingerprint scanner detected. Please plug it in.';
+
+      this.emitConnectionState(hasDevice, statusMsg, isBackgroundPoll);
       return hasDevice;
     } catch (err) {
-      console.warn('Failed to communicate with DigitalPersona service:', err);
+      if (!isBackgroundPoll) {
+        console.warn('Failed to communicate with DigitalPersona service:', err);
+      }
       this.activeDeviceId = null;
-      this.isConnectedSubject.next(false);
-      this.statusSubject.next('DigitalPersona service not found.');
+      this.emitConnectionState(false, 'DigitalPersona service not found.', isBackgroundPoll);
       return false;
+    } finally {
+      this.isCheckingConnection = false;
     }
   }
 
   public async startCapture() {
-    this.statusSubject.next('Waiting for scanner...');
+    this.ngZone.run(() => this.statusSubject.next('Waiting for scanner...'));
     try {
       try {
         await this.reader.stopAcquisition();
@@ -134,20 +174,28 @@ export class DigitalPersonaService implements OnDestroy {
 
       const targetDevice = this.activeDeviceId || '00000000-0000-0000-0000-000000000000';
       await this.reader.startAcquisition(SampleFormat.PngImage, targetDevice);
-      this.statusSubject.next('Ready to scan');
+      this.isCapturing = true;
+      this.ngZone.run(() => this.statusSubject.next('Ready to scan'));
     } catch (err: any) {
       console.error('Failed to start acquisition', err);
-      this.statusSubject.next('Error: Cannot start scanner.');
+      this.isCapturing = false;
+      this.ngZone.run(() => this.statusSubject.next('Error: Cannot start scanner.'));
+      await this.checkConnection();
     }
   }
 
   public async stopCapture() {
+    this.isCapturing = false;
     try {
       const targetDevice = this.activeDeviceId || '00000000-0000-0000-0000-000000000000';
       await this.reader.stopAcquisition(targetDevice);
-      this.statusSubject.next('Scanner stopped.');
+      this.ngZone.run(() => {
+        if (this.isConnectedSubject.value) {
+          this.statusSubject.next('Device connected. Ready to scan.');
+        }
+      });
     } catch (err) {
-      console.error('Failed to stop acquisition', err);
+      // Ignore stop errors when device is already stopped or unplugged
     }
   }
 
@@ -158,38 +206,44 @@ export class DigitalPersonaService implements OnDestroy {
 
   private async onDeviceDisconnected(event: DeviceDisconnected) {
     console.log('Biometric scanner disconnected event:', event);
+    this.isCapturing = false;
     await this.checkConnection();
   }
 
   private onSamplesAcquired(event: SamplesAcquired) {
-    this.statusSubject.next('Sample acquired successfully!');
-    if (event.samples && event.samples.length > 0) {
-      const sample = event.samples[0];
-      let base64Data: string = '';
-      
-      if (typeof sample === 'string') {
-        base64Data = sample;
-      } else if ((sample as any).Data) {
-        base64Data = (sample as any).Data;
-      } else if (sample instanceof Uint8Array) {
-        base64Data = btoa(String.fromCharCode.apply(null, Array.from(sample)));
-      } else {
-        try {
-          const bytes = new Uint8Array(sample as any);
-          base64Data = btoa(String.fromCharCode.apply(null, Array.from(bytes)));
-        } catch (e) {
-          this.statusSubject.next('Error: Invalid sample format');
-          return;
+    this.ngZone.run(() => {
+      this.statusSubject.next('Sample acquired successfully!');
+      if (event.samples && event.samples.length > 0) {
+        const sample = event.samples[0];
+        let base64Data: string = '';
+
+        if (typeof sample === 'string') {
+          base64Data = sample;
+        } else if ((sample as any).Data) {
+          base64Data = (sample as any).Data;
+        } else if (sample instanceof Uint8Array) {
+          base64Data = btoa(String.fromCharCode.apply(null, Array.from(sample)));
+        } else {
+          try {
+            const bytes = new Uint8Array(sample as any);
+            base64Data = btoa(String.fromCharCode.apply(null, Array.from(bytes)));
+          } catch (e) {
+            this.statusSubject.next('Error: Invalid sample format');
+            return;
+          }
         }
+        this.sampleSubject.next(base64Data);
+      } else {
+        this.statusSubject.next('Error: No sample data received');
       }
-      this.sampleSubject.next(base64Data);
-    } else {
-      this.statusSubject.next('Error: No sample data received');
-    }
+    });
   }
 
   private onErrorOccurred(event: ErrorOccurred) {
-    this.statusSubject.next('Scanner Error: ' + ((event as any).error?.message || (event as any).error));
+    this.ngZone.run(() => {
+      this.statusSubject.next('Scanner Error: ' + ((event as any).error?.message || (event as any).error));
+    });
+    this.checkConnection();
   }
 
   ngOnDestroy() {
@@ -197,6 +251,7 @@ export class DigitalPersonaService implements OnDestroy {
     this.stopCapture();
     if (typeof window !== 'undefined') {
       window.removeEventListener('focus', this.handleWindowFocus);
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }
     if (this.reader) {
       try {
@@ -208,4 +263,3 @@ export class DigitalPersonaService implements OnDestroy {
     }
   }
 }
-

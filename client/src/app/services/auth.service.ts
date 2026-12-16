@@ -270,8 +270,8 @@ export class AuthService {
     return res;
   }
 
-  registerFinger(payload: { username: string, password: string, finger: string }) {
-    console.log(`🖐️ [server-java-ant Fingerprint Registration] User: ${payload.username}`);
+  registerFinger(payload: { username: string, password: string, finger: string, finger2: string }) {
+    console.log(`🖐️ [server-java-ant Fingerprint Registration] User: ${payload.username} (2-scan verification)`);
     return this.http.post(`${this.biometricApiUrl}/register-finger`, payload, {
       headers: { 'Content-Type': 'application/json' }
     }).pipe(
@@ -321,7 +321,8 @@ export class AuthService {
       return this.registerFinger({
         username: payload.username,
         password: payload.password,
-        finger: image
+        finger: image,
+        finger2: payload.finger2 || payload.base64Image2 || image
       });
     }
   }
