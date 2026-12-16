@@ -2,8 +2,8 @@ import { Component, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ToastComponent } from './shared/components/ui/toast/toast.component';
+import { ScreenLockOverlayComponent } from './shared/components/auth/screen-lock-overlay/screen-lock-overlay.component';
 import { ScreenLockService } from './services/screen-lock.service';
-import { AuthService } from './services/auth.service';
 
 @Component({
   selector: 'app-root',
@@ -11,7 +11,8 @@ import { AuthService } from './services/auth.service';
   imports: [
     CommonModule,
     RouterModule,
-    ToastComponent
+    ToastComponent,
+    ScreenLockOverlayComponent
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
@@ -20,19 +21,10 @@ export class AppComponent {
   title = 'Angular Ecommerce Dashboard | TailAdmin';
 
   public screenLockService = inject(ScreenLockService);
-  private authService = inject(AuthService);
-
-  get isDualScreenLocked(): boolean {
-    return (
-      this.screenLockService.isLocked &&
-      this.screenLockService.isDualScreenWindow() &&
-      !!this.authService.currentUserValue
-    );
-  }
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent) {
-    if (this.isDualScreenLocked) {
+    if (this.screenLockService.shouldShowLockOverlay && this.screenLockService.isDualScreenWindow()) {
       event.preventDefault();
       event.stopPropagation();
     }
