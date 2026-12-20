@@ -205,7 +205,7 @@ export class AuthService {
     );
   }
 
-  loginFinger(payload: { username: string, password: string, finger: string }) {
+  loginFinger(payload: { username: string, password: string, finger: string, clientInfo?: any }) {
     console.log(`🖐️ [Java ANT Fingerprint Login] User: ${payload.username}`);
     return this.http.post(`${this.biometricApiUrl}/login-finger`, payload, {
       headers: { 'Content-Type': 'application/json' }
@@ -219,7 +219,7 @@ export class AuthService {
     );
   }
 
-  loginFace(payload: { username: string, password: string, face: string }) {
+  loginFace(payload: { username: string, password: string, face: string, clientInfo?: any }) {
     console.log(`👤 [Java ANT Face Login] User: ${payload.username}`);
     return this.http.post(`${this.biometricApiUrl}/login-face`, payload, {
       headers: { 'Content-Type': 'application/json' }

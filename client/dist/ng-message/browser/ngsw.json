@@ -1,6 +1,6 @@
 {
   "configVersion": 1,
-  "timestamp": 1797451619042,
+  "timestamp": 1797762984017,
   "index": "/index.html",
   "assetGroups": [
     {
@@ -26,11 +26,11 @@
         "/chunk-UUFJWG76.js",
         "/favicon.ico",
         "/index.html",
-        "/main-VJBQ7LAU.js",
+        "/main-CXC3PG32.js",
         "/manifest.webmanifest",
         "/polyfills-5CFQRCPP.js",
         "/scripts-TT7GFBUN.js",
-        "/styles-OSFRFUQY.css"
+        "/styles-QWAH3OSS.css"
       ],
       "patterns": []
     },
@@ -90,12 +90,12 @@
     "/chunk-TJAKUGGY.js": "eed90e637e2c87f9a38a67a44a1271988590f55b",
     "/chunk-UUFJWG76.js": "c6b4eda9825c9c4db557608d3f4c1384d26f9582",
     "/favicon.ico": "9c39f434fe1261f68c5e3eefdf734630d99c5670",
-    "/index.html": "48f616dc2935deebb8b1d5f9c5cdccfdba927604",
-    "/main-VJBQ7LAU.js": "c50d8b7c10fa36034d8b852c7a765fdd1d308875",
+    "/index.html": "a1e7ec8a98d61a682242e24b5f10a046d7cbfcac",
+    "/main-CXC3PG32.js": "9dd5fe098e8a9d041996c1bc6fe0a59bf898de6b",
     "/manifest.webmanifest": "5a3a59b758a5d064582fa00138a9eb00043bb7ec",
     "/polyfills-5CFQRCPP.js": "f2241e9a25858f895ce299d15f6f22e849e2fd72",
     "/scripts-TT7GFBUN.js": "fd8c4cc54fed38d9cd4330ba223d729ef79d5534",
-    "/styles-OSFRFUQY.css": "eb05ec5bb5dcdad9faa6aa79f61236f351e3e25e"
+    "/styles-QWAH3OSS.css": "7fdad722b2dc09e5c7b9d1a25ffec49b2c815053"
   },
   "navigationUrls": [
     {

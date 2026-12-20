@@ -9,6 +9,33 @@
       </p>
     </div>
 
+    <!-- ng-message-socket Client Agent Download Banner (when not installed/connected) -->
+    <div *ngIf="!(ngMessageSocketService.isConnected$ | async)" class="mb-4 p-3 bg-amber-50/90 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl animate-fade-in">
+      <div class="flex gap-2.5">
+        <svg class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+        </svg>
+        <div class="flex-1">
+          <p class="text-xs text-amber-700 dark:text-amber-300 font-semibold">ng-message-socket Not Connected</p>
+          <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 mb-2">Download and install <strong>ng-message-socket</strong> to read client system info (MAC address, etc.) in the background.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <a [href]="ngMessageSocketDownloadUrl" download="ng-message-socket.exe" class="text-xs text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1.5 font-medium cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              Download ng-message-socket.exe
+            </a>
+            <button type="button" (click)="retryNgMessageSocketConnection()" class="text-xs text-gray-600 dark:text-gray-300 hover:underline inline-flex items-center gap-1 font-medium cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              Check / Retry Connection
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Unified Credentials & 3-Option Authentication Form -->
     <form (ngSubmit)="onSignIn()" class="space-y-4 sm:space-y-5">
       <!-- 1. Username Field -->

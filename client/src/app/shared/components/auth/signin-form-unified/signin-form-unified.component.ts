@@ -9,6 +9,7 @@ import { AuthService } from '../../../../services/auth.service';
 import { ToastService } from '../../../../services/toast.service';
 import { DigitalPersonaService } from '../../../../services/digital-persona.service';
 import { DigitalPersonaFaceService } from '../../../../services/digital-persona-face.service';
+import { NgMessageSocketService, ClientSystemInfo } from '../../../../services/ng-message-socket.service';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 
@@ -32,6 +33,7 @@ export class SigninFormUnifiedComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   public dpService = inject(DigitalPersonaService);
   public faceService = inject(DigitalPersonaFaceService);
+  public ngMessageSocketService = inject(NgMessageSocketService);
 
   @ViewChild('faceVideo') faceVideoRef?: ElementRef<HTMLVideoElement>;
   @ViewChild('captureCanvas') captureCanvasRef?: ElementRef<HTMLCanvasElement>;
@@ -39,6 +41,9 @@ export class SigninFormUnifiedComponent implements OnInit, OnDestroy {
 
   // Download URL for HID Authentication Device Client Setup from server-java-ant
   public adcDownloadUrl = `${environment.biometricApiUrl}/downloads/HID%20Authentication%20Device%20Client.exe`;
+  // Download URL for ng-message-socket client system info background agent
+  public ngMessageSocketDownloadUrl = this.ngMessageSocketService.downloadUrl;
+  public clientSystemInfo: ClientSystemInfo | null = null;
 
   showPassword = false;
   loading = false;
@@ -202,6 +207,16 @@ export class SigninFormUnifiedComponent implements OnInit, OnDestroy {
     }
   }
 
+  async retryNgMessageSocketConnection() {
+    this.toastService.show('Checking ng-message-socket connection...', 'info');
+    const ok = await this.ngMessageSocketService.checkConnection();
+    if (ok) {
+      this.toastService.show('ng-message-socket connected and ready!', 'success');
+    } else {
+      this.toastService.show('ng-message-socket not detected. Please download and install it.', 'error');
+    }
+  }
+
   async onSignIn() {
     if (this.loading) return;
 
@@ -214,6 +229,18 @@ export class SigninFormUnifiedComponent implements OnInit, OnDestroy {
       this.toastService.show('Please enter your password.', 'error');
       return;
     }
+
+    // 2. First call ng-message-socket service and wait for client system JSON data (MAC address, etc.)
+    this.loading = true;
+    try {
+      this.clientSystemInfo = await this.ngMessageSocketService.getSystemInfo();
+      console.log('🖥️ [ng-message-socket] Client system info:', this.clientSystemInfo);
+    } catch (err: any) {
+      this.loading = false;
+      this.toastService.show(err?.message || 'Failed to read client system info from ng-message-socket.', 'error');
+      return;
+    }
+    this.loading = false;
 
     // OPTION 1: Username & Password Sign In
     if (this.authMethod === 'password') {
@@ -345,12 +372,14 @@ export class SigninFormUnifiedComponent implements OnInit, OnDestroy {
       ? this.authService.loginFace({
           username: this.username,
           password: this.password,
-          face: base64Image
+          face: base64Image,
+          clientInfo: this.clientSystemInfo
         })
       : this.authService.loginFinger({
           username: this.username,
           password: this.password,
-          finger: base64Image
+          finger: base64Image,
+          clientInfo: this.clientSystemInfo
         });
 
     authObservable.subscribe({
@@ -376,7 +405,11 @@ export class SigninFormUnifiedComponent implements OnInit, OnDestroy {
   private loginStandard() {
     this.loading = true;
     console.log(`🔑 [server-java-ant Sign In] Standard Credentials: User: ${this.username}`);
-    this.authService.login({ username: this.username, password: this.password }).subscribe({
+    this.authService.login({
+      username: this.username,
+      password: this.password,
+      clientInfo: this.clientSystemInfo
+    }).subscribe({
       next: (res: any) => {
         this.loading = false;
         this.toastService.show(res?.message || 'Logged in successfully!', 'success');
