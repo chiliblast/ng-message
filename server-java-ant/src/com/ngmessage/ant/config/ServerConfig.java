@@ -14,7 +14,9 @@ public class ServerConfig {
     private String jwtSecret = "AJH|80J*KLKS902JLAJD01_92";
     private long jwtExpirationMs = 86400000L;
     private double fingerprintThreshold = 40.0;
-    private double faceThreshold = 0.68;
+    private double faceThreshold = 0.42;
+    private String faceModelPath = "models/face_recognition_sface_2021dec_int8.onnx";
+    private String faceDetectorModelPath = "models/version-RFB-320.onnx";
     private String corsAllowedOrigins = "*";
 
     public ServerConfig() {
@@ -56,6 +58,8 @@ public class ServerConfig {
         this.jwtExpirationMs = Long.parseLong(System.getProperty("jwt.expiration-ms", props.getProperty("jwt.expiration-ms", String.valueOf(this.jwtExpirationMs))));
         this.fingerprintThreshold = Double.parseDouble(System.getProperty("biometric.fingerprint.threshold", props.getProperty("biometric.fingerprint.threshold", String.valueOf(this.fingerprintThreshold))));
         this.faceThreshold = Double.parseDouble(System.getProperty("biometric.face.threshold", props.getProperty("biometric.face.threshold", String.valueOf(this.faceThreshold))));
+        this.faceModelPath = System.getProperty("biometric.face.model", props.getProperty("biometric.face.model", this.faceModelPath));
+        this.faceDetectorModelPath = System.getProperty("biometric.face.detector.model", props.getProperty("biometric.face.detector.model", this.faceDetectorModelPath));
         this.corsAllowedOrigins = System.getProperty("cors.allowed-origins", props.getProperty("cors.allowed-origins", this.corsAllowedOrigins));
     }
 
@@ -67,5 +71,7 @@ public class ServerConfig {
     public long getJwtExpirationMs() { return jwtExpirationMs; }
     public double getFingerprintThreshold() { return fingerprintThreshold; }
     public double getFaceThreshold() { return faceThreshold; }
+    public String getFaceModelPath() { return faceModelPath; }
+    public String getFaceDetectorModelPath() { return faceDetectorModelPath; }
     public String getCorsAllowedOrigins() { return corsAllowedOrigins; }
 }

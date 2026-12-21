@@ -300,7 +300,7 @@ public class ServerAntApplication {
             health.put("server", "NG-Message Java ANT Biometric Server");
             health.put("buildTool", "Apache Ant (100% Offline)");
             health.put("fingerprintEngine", "SourceAFIS 3.18.1 (Robert Vazan minutiae extraction)");
-            health.put("faceEngine", "Pure Java Spatial-LBPH Face Recognition");
+            health.put("faceEngine", "ONNX Runtime + SFace Deep Face Recognition (100% Offline)");
             health.put("databaseConnected", dbManager.testConnection());
             health.put("port", config.getPort());
 

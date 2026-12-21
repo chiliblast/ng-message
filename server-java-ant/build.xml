@@ -79,6 +79,10 @@
         <copy todir="${dist.dir}/config">
             <fileset dir="${config.dir}" includes="*.*"/>
         </copy>
+        <mkdir dir="${dist.dir}/models"/>
+        <copy todir="${dist.dir}/models" failonerror="false">
+            <fileset dir="models" includes="*.onnx"/>
+        </copy>
 
         <echo message="JAR packaged successfully: ${dist.dir}/${jar.name}"/>
     </target>

@@ -21,9 +21,9 @@ public class BiometricApiTest {
         String fpBase64 = createSyntheticFingerprint();
         String faceBase64 = createSyntheticFace();
 
-        // 1. Test Finger Registration API (3 params: username, password, finger)
+        // 1. Test Finger Registration API (4 params: username, password, finger, finger2)
         System.out.println("\n1️⃣  Testing Fingerprint Registration API (POST /api/auth/register-finger)...");
-        String regFingerPayload = String.format("{\"username\":\"branch1_L3_3\",\"password\":\"password\",\"finger\":\"%s\"}", fpBase64);
+        String regFingerPayload = String.format("{\"username\":\"branch1_L3_3\",\"password\":\"password\",\"finger\":\"%s\",\"finger2\":\"%s\"}", fpBase64, fpBase64);
         String regFingerResp = post(BASE_URL + "/api/auth/register-finger", regFingerPayload);
         System.out.println("Response: " + regFingerResp);
         if (!regFingerResp.contains("\"success\":true")) throw new RuntimeException("Register finger failed!");

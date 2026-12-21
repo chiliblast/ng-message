@@ -270,7 +270,14 @@ public class BiometricService {
         String finger = req.getFinger();
         if (finger == null || finger.trim().isEmpty()) {
             res.put("success", false);
-            res.put("message", "Fingerprint data ('finger') is required");
+            res.put("message", "First fingerprint scan ('finger') is required. Please provide finger scans again.");
+            return res;
+        }
+
+        String finger2 = req.getFinger2();
+        if (finger2 == null || finger2.trim().isEmpty()) {
+            res.put("success", false);
+            res.put("message", "Second fingerprint scan ('finger2') is required to verify the same finger. Please provide finger scans again.");
             return res;
         }
 
@@ -288,16 +295,32 @@ public class BiometricService {
         }
 
         try {
-            System.out.println("🖐️ [SourceAFIS] Enrolling fingerprint for user '" + user.getUsername() + "'...");
-            String template = fingerprintService.extractTemplateFromImage(finger);
-            boolean updated = db.updateFingerprintTemplate(user.getUsername(), template);
+            System.out.println("🖐️ [SourceAFIS] Enrolling fingerprint (2-scan verification) for user '" + user.getUsername() + "'...");
+            String template1 = fingerprintService.extractTemplateFromImage(finger);
+
+            // Verify that both scans belong to the same finger before saving
+            BiometricMatchResult verifyResult = fingerprintService.match(finger2, template1);
+            System.out.printf("🔍 [SourceAFIS] Registration 2-scan verification score: %.2f (threshold: %.2f, matched: %b)%n",
+                    verifyResult.getScore(), verifyResult.getThreshold(), verifyResult.isMatched());
+
+            if (!verifyResult.isMatched()) {
+                res.put("success", false);
+                res.put("message", "Fingerprint scans did not match. Please provide finger scans again.");
+                res.put("matchScore", verifyResult.getScore());
+                res.put("threshold", verifyResult.getThreshold());
+                return res;
+            }
+
+            boolean updated = db.updateFingerprintTemplate(user.getUsername(), template1);
 
             if (updated) {
                 res.put("success", true);
-                res.put("message", "Fingerprint template registered successfully for user '" + user.getUsername() + "'");
+                res.put("message", "Fingerprint template verified and registered successfully for user '" + user.getUsername() + "'");
                 res.put("username", user.getUsername());
                 res.put("biometricType", "fingerprint");
                 res.put("engine", "SourceAFIS 3.18.1");
+                res.put("matchScore", verifyResult.getScore());
+                res.put("threshold", verifyResult.getThreshold());
             } else {
                 res.put("success", false);
                 res.put("message", "Failed to persist fingerprint template in database");
@@ -359,7 +382,7 @@ public class BiometricService {
                 res.put("message", "Face biometric template registered successfully for user '" + user.getUsername() + "'");
                 res.put("username", user.getUsername());
                 res.put("biometricType", "face");
-                res.put("engine", "Pure Java Spatial-LBPH Face Matcher");
+                res.put("engine", "ONNX Runtime + SFace Deep Face Matcher");
             } else {
                 res.put("success", false);
                 res.put("message", "Failed to persist face template in database");
